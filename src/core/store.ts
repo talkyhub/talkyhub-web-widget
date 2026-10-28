@@ -35,6 +35,8 @@ export function submitPreChat(contact: Contact, attributes?: Attributes): void {
 
 // Details the host app already knows about its signed-in user (TalkyHub.setUser).
 export const prefill = signal<Contact>({})
+// …and its answers to the custom fields, already checked against this inbox's form.
+export const prefillAnswers = signal<Attributes>({})
 
 // Whether those details REPLACE the matching form fields or merely fill them in.
 //

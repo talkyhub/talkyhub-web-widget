@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { isUserSwitch, normalizeUser, remainingFields, userKey } from '../identity'
+import {
+  checkAttributes,
+  isUserSwitch,
+  normalizeUser,
+  remainingCustomFields,
+  remainingFields,
+  userKey,
+} from '../identity'
+import type { PreChatCustomField } from '../types'
 
 const HASH = 'a'.repeat(64)
 
 describe('normalizeUser', () => {
   it('returns nothing for a missing user', () => {
-    const empty = { contact: {}, rejected: [], badHash: false }
+    const empty = { contact: {}, attributes: {}, skipPreChat: false, rejected: [], badHash: false }
     expect(normalizeUser(undefined)).toEqual(empty)
     expect(normalizeUser(null)).toEqual(empty)
   })
@@ -25,6 +33,8 @@ describe('normalizeUser', () => {
   it('treats an empty string as not supplied rather than invalid', () => {
     expect(normalizeUser({ name: '', email: 'jane@example.com' })).toEqual({
       contact: { email: 'jane@example.com' },
+      attributes: {},
+      skipPreChat: false,
       rejected: [],
       badHash: false,
     })
@@ -106,5 +116,56 @@ describe('isUserSwitch', () => {
 
   it('is not a switch when the call carries no identifier', () => {
     expect(isUserSwitch('u1', undefined)).toBe(false)
+  })
+})
+
+// Custom-field answers from the host app (setUser({ attributes })), checked by the form's rules.
+describe('host attributes', () => {
+  const field = (key: string, type: PreChatCustomField['type'], required = false, options: string[] = []): PreChatCustomField =>
+    ({ key, label: key, type, required, options })
+  const FIELDS = [
+    field('project', 'text', true),
+    field('plan', 'list', false, ['Старт', 'Бизнес']),
+    field('seats', 'number'),
+    field('consent', 'checkbox', true),
+  ]
+
+  it('keeps plain values and the skip flag, and drops everything else', () => {
+    const u = normalizeUser({ attributes: { a: 'x', b: 2, c: true, d: null, e: {} as never, f: NaN }, skipPreChat: true })
+    expect(u.attributes).toEqual({ a: 'x', b: 2, c: true })
+    expect(u.skipPreChat).toBe(true)
+    expect(normalizeUser({ skipPreChat: 'yes' as never }).skipPreChat).toBe(false)
+  })
+
+  it('checks answers against the inbox’s fields', () => {
+    const c = checkAttributes(FIELDS, { project: ' Клиника ', plan: 'бизнес', seats: '1 200', consent: true, crm_id: 7 })
+    expect(c.answers).toEqual({ project: 'Клиника', plan: 'Бизнес', seats: 1200, consent: true })
+    expect(c.rejected).toEqual([])
+    expect(c.unknown).toEqual(['crm_id'])
+  })
+
+  it('rejects values that don’t fit, so the form asks for them', () => {
+    const c = checkAttributes(FIELDS, { plan: 'Про', seats: 'много', consent: 'yes' })
+    expect(c.answers).toEqual({})
+    expect(c.rejected).toEqual(['plan', 'seats', 'consent'])
+  })
+
+  it('treats blanks and an unticked required box as not answered, not as errors', () => {
+    const c = checkAttributes(FIELDS, { project: '  ', consent: false })
+    expect(c.answers).toEqual({})
+    expect(c.rejected).toEqual([])
+  })
+
+  it('reports what is left to ask, all or only the required', () => {
+    expect(remainingCustomFields(FIELDS, { project: 'X' }).map((f) => f.key)).toEqual(['plan', 'seats', 'consent'])
+    expect(remainingCustomFields(FIELDS, { project: 'X' }, true).map((f) => f.key)).toEqual(['consent'])
+    expect(remainingCustomFields(FIELDS, { project: 'X', consent: true }, true)).toEqual([])
+  })
+
+  it('makes a change of answers a different user key', () => {
+    const a = normalizeUser({ name: 'Jane', attributes: { project: 'A' } })
+    const b = normalizeUser({ name: 'Jane', attributes: { project: 'B' } })
+    expect(userKey(a)).not.toBe(userKey(b))
+    expect(userKey(a)).not.toBe(userKey({ ...a, skipPreChat: true }))
   })
 })

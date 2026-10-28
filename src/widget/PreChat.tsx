@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import type { Attributes, Contact, PreChatCustomField, PreChatField, WidgetConfig } from '../core/types'
-import { prefill, prefillSkips, submitPreChat } from '../core/store'
-import { remainingFields } from '../core/identity'
+import { prefill, prefillAnswers, prefillSkips, submitPreChat } from '../core/store'
+import { remainingCustomFields, remainingFields } from '../core/identity'
 import { validateCustom, validateEmail, validateName, validatePhone } from '../core/validate'
 import type { FieldResult } from '../core/validate'
 import { t } from '../core/i18n'
@@ -56,7 +56,11 @@ export function PreChat({ config }: { config: WidgetConfig }) {
   // be `name` too.
   const [answers, setAnswers] = useState<Record<string, string | boolean>>({})
   const [customErrors, setCustomErrors] = useState<Record<string, string>>({})
-  const custom = config.preChat.customFields
+  // The same rule for custom fields: answers the host supplied replace the field for a verified
+  // user, and only fill it in otherwise.
+  const custom = prefillSkips.value
+    ? remainingCustomFields(config.preChat.customFields, prefillAnswers.value)
+    : config.preChat.customFields
 
   // Prefill is the starting value, not the state: keeping it out of `values` means a setUser
   // arriving later still shows up, and an untouched field never goes stale.
@@ -68,6 +72,14 @@ export function PreChat({ config }: { config: WidgetConfig }) {
     // Re-check on every keystroke only once the visitor has already hit submit: flagging a
     // half-typed address as invalid while it is still being typed is just nagging.
     if (touched) setErrors((e) => ({ ...e, [field]: VALIDATORS[field](value).error ?? '' }))
+  }
+
+  // Typed, else the host's answer, else empty. Inputs hold strings: a number the host passed is
+  // shown as one.
+  const answerOf = (f: PreChatCustomField): string | boolean => {
+    const v = answers[f.key] ?? prefillAnswers.value[f.key]
+    if (f.type === 'checkbox') return v === true
+    return v === undefined ? '' : String(v)
   }
 
   function answer(field: PreChatCustomField, raw: string | boolean): void {
@@ -88,7 +100,7 @@ export function PreChat({ config }: { config: WidgetConfig }) {
     const nextCustom: Record<string, string> = {}
     const attributes: Attributes = {}
     for (const f of custom) {
-      const { error, value } = validateCustom(f, answers[f.key] ?? (f.type === 'checkbox' ? false : ''))
+      const { error, value } = validateCustom(f, answerOf(f))
       if (error) nextCustom[f.key] = error
       else if (value !== undefined) attributes[f.key] = value
     }
@@ -143,7 +155,7 @@ export function PreChat({ config }: { config: WidgetConfig }) {
           key={f.key}
           field={f}
           id={`tk-pc-x${i}`}
-          value={answers[f.key]}
+          value={answerOf(f)}
           error={touched ? errorText(customErrors[f.key]) : ''}
           onAnswer={(raw) => answer(f, raw)}
         />

@@ -11,7 +11,7 @@ logged in, where asking for a name and email they've already given you is pure f
 
 | | You pass | What it does | Trusted |
 |---|---|---|---|
-| **Prefill** | `name`, `email`, `phone` | Skips those pre-chat fields (the whole form, if they cover it) and labels the contact. | No |
+| **Prefill** | `name`, `email`, `phone`, `attributes` | Fills the pre-chat form (or skips it, see below) and labels the contact. | No |
 | **Identity** | `identifier` + `identifier_hash` | Same contact and same conversation on every device the user signs in from. | Once the hash verifies |
 
 Anything in a web page can be edited from devtools, so:
@@ -42,6 +42,46 @@ silently overwrite it.
 What it does not buy you is continuity: without a verified identifier, a returning visitor on
 another device is a new visitor. Prefill removes typing, identity removes re-introduction.
 
+### Custom fields
+
+`attributes` answers the inbox's own pre-chat fields (the ones the admin added after name, email
+and phone), keyed by the field's key:
+
+```js
+TalkyHub.setUser({
+  name: me.name,
+  email: me.email,
+  attributes: { project: me.company, plan: 'Бизнес', consent: true },
+})
+```
+
+Values go through the same checks as the form: a number for a `number` field, one of the options
+for a `list`, `true`/`false` for a `checkbox`, `yyyy-MM-dd` for a `date`. A value that doesn't fit
+is dropped with a console warning, and so is a key that isn't on this inbox's form. Neither is
+sent. The API only accepts keys that are on the form anyway, and like name/email/phone, an
+unverified answer only fills a value the contact doesn't have yet.
+
+### Skipping the form without a hash
+
+An app whose users are signed in, but which can't sign an identifier yet, can still spare them
+the form. Add `skipPreChat: true`:
+
+```js
+TalkyHub.setUser({ name, email, attributes: { project: 'Клиника', consent: true }, skipPreChat: true })
+```
+
+The form is then skipped whenever these details answer every **required** field, which is what
+a verified user gets anyway. If a required one is missing or invalid, the form appears pre-filled,
+as without the flag. Optional fields you leave out are simply not asked.
+
+This changes friction, not trust. The details still reach the API as prefill: they label the
+contact and never select one, so a visitor who sets `skipPreChat` from devtools only skips their
+own form. Use it where your page already knows who the user is (a dashboard, a personal account),
+not on a public page.
+
+To have the widget **ask** instead, which is the right call when the visitor should check what
+is sent on their behalf, leave the flag out.
+
 ## Host integration
 
 ### At boot, when you render the page for a signed-in user
@@ -57,6 +97,7 @@ another device is a new visitor. Prefill removes typing, identity removes re-int
       name: 'Айгиз Искужин',
       email: 'aigiz@example.com',
       phone: '+7 999 123-45-67',
+      attributes: { project: 'Клиника' }, // answers to the inbox's custom fields
     },
   };
 </script>
@@ -132,11 +173,15 @@ it leaks.
 
 | Situation | Behaviour |
 |---|---|
-| **Verified** user (identifier + hash), every configured field supplied | Form skipped entirely. |
-| **Verified** user, some fields supplied | Form shows only the missing ones. |
+| **Verified** user (identifier + hash), every **required** field supplied | Form skipped entirely; optional custom fields left out are not asked. |
+| **Verified** user, a required field missing | Form shows only the fields not supplied. |
 | **Unverified** prefill (no hash) | Form shows **every** configured field, pre-filled and editable. One click on *Start chat* and they are through. |
+| **Unverified** with `skipPreChat: true`, every required field supplied | Form skipped, as for a verified user. |
+| **Unverified** with `skipPreChat: true`, a required field missing | Form shows every field, pre-filled, as without the flag. |
+| `setUser` while the form is open | If the new details let it be skipped (above), it closes and the visitor goes straight to the chat. |
 | Visitor edits a pre-filled value | Their correction wins over what the page claimed. |
 | A supplied field fails validation | Dropped with a console warning, and the form asks for it. Prefill is not a way around validation. |
+| An `attributes` key that isn't on this inbox's form | Dropped with a console warning; never sent. |
 | `identifier_hash` isn't 64 hex characters, or has no `identifier` | Dropped with a warning. It could never verify, so it isn't sent to earn a guaranteed 401. |
 | `setUser` after the session started | Details re-posted to `/session`. If a verified identity resolves to a different conversation (the user's thread from another device), the widget switches to it: history replaced, stream re-ticketed. |
 | A **different** `identifier` than this browser's session belongs to | Treated as a user switch: visitor session wiped, panel closed, started fresh as the new user. |
@@ -144,8 +189,10 @@ it leaks.
 | `reset()` or `setUser(null)` | New `source_id`, no conversation, no identifier; panel closed. |
 | `/session` returns 401 while an identifier was sent | `console.error` saying the hash was rejected. The widget does **not** quietly fall back to anonymous, which would hide a broken integration. |
 
-Kept in `localStorage` under `talkyhub:session:{token}`: exactly `sourceId`, `conversationId`
-and `identifier` (the last only to detect a user switch). No personal data — the server holds
+Kept in `localStorage` under `talkyhub:session:{token}`: `sourceId`, `conversationId`,
+`identifier` (only to detect a user switch), and the message ids `seenId`/`dismissedId` for the
+new-message card. Nothing from `setUser` beyond the identifier: no name, email, phone or
+`attributes`, which travel with the first message instead. No personal data — the server holds
 the contact, keyed to `sourceId` — and no credential: **`identifier_hash` is never persisted**
 and neither is the session token, which is fetched fresh on every load and kept in memory.
 

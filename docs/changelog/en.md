@@ -23,8 +23,15 @@ never changes: updates reach every site on their own, within five minutes of a r
   `TalkyHub.setLocale('en')`. If the site changes its own `<html lang>`, the widget follows. Texts
   from the channel settings are shown as written.
 
+- **Fill the pre-chat form from your app** — `TalkyHub.setUser()` now takes answers to your own
+  pre-chat fields: `attributes: { project: 'Clinic' }`. With `skipPreChat: true` the form is skipped
+  once they cover every required field, even without an `identifier_hash`: for apps where the user
+  is already signed in. If something is missing, the form opens already filled in.
+
 ### Changed
 
+- A user verified with `identifier_hash` no longer sees the form for optional fields alone: it
+  appears only when a required one is missing.
 - Email and phone channels without a label now show the address or number itself as their tooltip.
 
 ## 1.5.0 — 2026-10-28

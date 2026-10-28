@@ -189,9 +189,10 @@ export class SseTransport implements Transport {
   // lands on a DIFFERENT conversation — the user's thread from another device — follow it:
   // replace the history and re-ticket the stream, which is still bound to the old one.
   async identify(identity: SessionIdentity): Promise<void> {
-    // The host knows nothing of the form's custom-field answers, so a setUser between the form and
-    // the first message must not drop them.
-    this.armed = { ...identity, attributes: identity.attributes ?? this.armed?.attributes }
+    // A setUser between the form and the first message must not drop the answers given in the
+    // form; what the host sends now is laid over them.
+    const attributes = { ...this.armed?.attributes, ...identity.attributes }
+    this.armed = { ...identity, attributes: Object.keys(attributes).length ? attributes : undefined }
     // Nothing is open yet, so there is nothing to re-post: the details ride along when the
     // visitor's first message opens the session.
     if (!this.sessionToken) return

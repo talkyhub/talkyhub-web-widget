@@ -492,9 +492,9 @@ sidebar. The API side is specified in talkyhub-api `docs/widget-prechat-custom-f
   field.
 - Fields this bundle can't render are dropped while the config is parsed: an unknown `type`, a
   `list` with no options, a missing or duplicate `key`. At most 10 fields are kept.
-- A host can supply name, email and phone through `setUser`, but not custom fields. So when
-  custom fields are configured, the form stays up even for a verified user, asking only for the
-  custom fields.
+- A host app can answer them too: `setUser({ attributes: { project: '…' } })`, checked by the
+  same rules. A verified user, or one passed with `skipPreChat: true`, skips the form once every
+  required field is answered. See [identity.md](identity.md#custom-fields).
 
 ### Why not libphonenumber-js
 

@@ -12,6 +12,7 @@ import {
   messages,
   onStartSession,
   prefill,
+  prefillAnswers,
   prefillSkips,
   preChatPending,
   pushMessage,
@@ -22,7 +23,14 @@ import {
   agentTyping,
 } from '../core/store'
 import { loadSession, resetSession, saveSession } from '../core/session'
-import { isUserSwitch, normalizeUser, remainingFields, userKey } from '../core/identity'
+import {
+  checkAttributes,
+  isUserSwitch,
+  normalizeUser,
+  remainingCustomFields,
+  remainingFields,
+  userKey,
+} from '../core/identity'
 import type { HostUser, NormalizedUser } from '../core/identity'
 import { themeVars } from '../core/theme'
 import { Panel } from './Panel'
@@ -94,12 +102,33 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
       if (u.badHash) {
         console.warn('[TalkyHub] setUser: identifier_hash must be a 64-character hex HMAC-SHA256 with an identifier; it was ignored.')
       }
+      const { rejected, unknown } = checkAttributes(config.preChat.customFields, u.attributes)
+      if (rejected.length) {
+        console.warn(`[TalkyHub] setUser: ignored invalid attributes ${rejected.join(', ')}; they were not sent, and the pre-chat form asks for them if it is shown.`)
+      }
+      if (unknown.length) {
+        console.warn(`[TalkyHub] setUser: ${unknown.join(', ')} ${unknown.length > 1 ? 'are' : 'is'} not a field on this channel's pre-chat form; ignored.`)
+      }
     }
 
-    // Whether the form still has anything to ask. The host can supply name/email/phone, never the
-    // workspace's custom fields, so those keep the form up even for a verified user.
-    const formLeft = (known: Contact) =>
-      remainingFields(config.preChat.fields, known).length > 0 || config.preChat.customFields.length > 0
+    // The host's custom-field answers that fit this inbox's form.
+    const answersOf = (u: NormalizedUser) => checkAttributes(config.preChat.customFields, u.attributes).answers
+
+    // Whether the visitor has to see the form at all.
+    //  - verified, or skipPreChat: only while something REQUIRED is missing (the standard fields
+    //    all are). A signed-in user isn't held up by optional questions. With skipPreChat and no
+    //    hash, the app vouches for its user: the details still reach the API only as prefill,
+    //    never as a key, so this is about friction, not trust.
+    //  - otherwise: always, when there are fields, so the visitor sees and confirms what the page
+    //    claims on their behalf.
+    const needsForm = (u: NormalizedUser) => {
+      const { fields, customFields } = config.preChat
+      if (!u.identifierHash && !u.skipPreChat) return fields.length > 0 || customFields.length > 0
+      return (
+        remainingFields(fields, u.contact).length > 0 ||
+        remainingCustomFields(customFields, answersOf(u), true).length > 0
+      )
+    }
 
     const begin = (contact?: Contact, attributes?: Attributes) => {
       if (started) return // idempotent: boot() and the open-watcher below can both call it
@@ -112,9 +141,12 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
       const contact_ = identity.identifierHash
         ? { ...contact, ...identity.contact }
         : { ...identity.contact, ...contact }
+      // Custom-field answers merge by the same rule.
+      const hostAnswers = answersOf(identity)
+      const answers = identity.identifierHash ? { ...attributes, ...hostAnswers } : { ...hostAnswers, ...attributes }
       const session = {
         contact: contact_,
-        attributes,
+        attributes: Object.keys(answers).length ? answers : undefined,
         identifier: identity.identifier,
         identifierHash: identity.identifierHash,
       }
@@ -142,11 +174,11 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
       if (started) return
       const s = loadSession(config.token)
       prefill.value = identity.contact
+      prefillAnswers.value = answersOf(identity)
       prefillSkips.value = !!identity.identifierHash
       // Once per conversation, not once per browser: with no conversation there is nothing to
       // resume, so ask again — and let them answer differently this time.
-      const known = prefillSkips.value ? identity.contact : {}
-      if (config.preChat.enabled && !s.conversationId && formLeft(known)) {
+      if (config.preChat.enabled && !s.conversationId && needsForm(identity)) {
         preChatPending.value = true
         return
       }
@@ -181,22 +213,24 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
       identity = next
       if (next.identifier) saveSession(config.token, { ...loadSession(config.token), identifier: next.identifier })
       prefill.value = next.contact
+      prefillAnswers.value = answersOf(next)
       prefillSkips.value = !!next.identifierHash
 
       if (!started) {
-        // Still on the form. If the host just supplied everything it asks for, skip it.
-        // Only a verified user is waved through; unverified prefill still waits for the click.
-        if (
-          preChatPending.value &&
-          next.identifierHash &&
-          !formLeft(next.contact)
-        ) {
-          submitPreChat({})
-        }
+        // Still on the form. If the host just supplied everything it asks for, skip it — a
+        // verified user, or one the host asked to wave through (skipPreChat). Plain unverified
+        // prefill still waits for the visitor's click.
+        if (preChatPending.value && !needsForm(next)) submitPreChat({})
         return
       }
       appliedKey = userKey(next)
-      void t.identify({ contact: next.contact, identifier: next.identifier, identifierHash: next.identifierHash })
+      const answers = answersOf(next)
+      void t.identify({
+        contact: next.contact,
+        attributes: Object.keys(answers).length ? answers : undefined,
+        identifier: next.identifier,
+        identifierHash: next.identifierHash,
+      })
     }
 
     // Boot-time checks, before anything opens a session.
