@@ -73,6 +73,14 @@
           <label for="greeting">greeting</label>
           <select id="greeting"><option value="on">set</option><option value="null">null (disabled)</option></select>
         </div>
+        <div class="row">
+          <label for="locale">language</label>
+          <select id="locale"><option value="auto">auto (follow the page)</option><option value="ru">ru</option><option value="en">en</option></select>
+        </div>
+        <div class="row">
+          <label for="pagelang">page lang</label>
+          <select id="pagelang"><option value="en">&lt;html lang="en"&gt;</option><option value="ru">&lt;html lang="ru"&gt;</option></select>
+        </div>
         <button class="reset" type="button" id="reset">Reset visitor session (re-show pre-chat)</button>
       </div>
 
@@ -166,6 +174,12 @@
         }
         document.querySelectorAll('[data-accent]').forEach(b =>
           b.addEventListener('click', () => go({ accent: b.dataset.accent })));
+        // Both switch live, no reload: TalkyHub.setLocale(), and a site's own language switch
+        // rewriting <html lang>, which the widget follows while it is on 'auto'.
+        const lang = document.getElementById('locale');
+        lang.addEventListener('change', () => TalkyHub.setLocale(lang.value));
+        const page = document.getElementById('pagelang');
+        page.addEventListener('change', () => document.documentElement.setAttribute('lang', page.value));
         document.getElementById('reset').addEventListener('click', () => {
           Object.keys(localStorage).filter(k => k.startsWith('talkyhub:')).forEach(k => localStorage.removeItem(k));
           location.reload();

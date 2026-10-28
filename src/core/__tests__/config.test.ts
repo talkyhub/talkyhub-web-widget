@@ -61,8 +61,8 @@ describe('channels', () => {
     ['https://vk.ru/verificahub', 'vk', 'VK'],
     ['https://max.ru/verificahub', 'max', 'MAX'],
     ['https://www.instagram.com/verificahub', 'instagram', 'Instagram'],
-    ['mailto:support@example.com', 'email', 'Email'],
-    ['tel:+79991234567', 'phone', 'Phone'],
+    ['mailto:support@example.com', 'email', 'support@example.com'],
+    ['tel:+79991234567', 'phone', '+79991234567'],
   ])('infers %s as %s when kind is omitted', async (url, kind, label) => {
     respond({ channels: [{ url }] })
     const [c] = (await load()).channels

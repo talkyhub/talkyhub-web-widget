@@ -1,5 +1,6 @@
 import type { Channel } from '../core/types'
 import { BrandMark, channelBackground } from './brands'
+import { t } from '../core/i18n'
 
 // The messenger row: round brand-coloured links offered alongside the chat, for visitors who
 // would rather continue somewhere they already are. Jivo and Bitrix put these next to the
@@ -18,7 +19,7 @@ export function Channels({
 }) {
   if (!channels.length) return null
   return (
-    <nav class={`tk-channels is-${variant}`} aria-label="Other ways to reach us">
+    <nav class={`tk-channels is-${variant}`} aria-label={t('otherWays')}>
       {channels.map((c, i) => (
         <a
           key={c.url}

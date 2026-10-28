@@ -4,6 +4,7 @@ import { Mascot } from './Mascot'
 import { ChevronDown, CloseIcon } from './icons'
 import { useCompact } from './useCompact'
 import { launcherHidden } from './Launcher'
+import { t } from '../core/i18n'
 
 export function Header({ config }: { config: WidgetConfig }) {
   const compact = useCompact()
@@ -22,10 +23,10 @@ export function Header({ config }: { config: WidgetConfig }) {
         <b>{config.agentName}</b>
         {/* The presence dot no longer rides on the reply-time label: an inbox with no
             configured label sends reply_time: null, which used to hide the whole line. */}
-        <span class="tk-status">online{config.replyTime ? ` · ${config.replyTime}` : ''}</span>
+        <span class="tk-status">{t('online')}{config.replyTime ? ` · ${config.replyTime}` : ''}</span>
       </span>
       {!inline && (
-        <button class="tk-min" onClick={closeWidget} aria-label={asClose ? 'Close chat' : 'Minimize chat'}>
+        <button class="tk-min" onClick={closeWidget} aria-label={t(asClose ? 'closeChat' : 'minimizeChat')}>
           {asClose ? <CloseIcon size={17} /> : <ChevronDown size={18} />}
         </button>
       )}

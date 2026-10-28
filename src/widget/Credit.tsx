@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks'
 import { creditUrl } from '../core/credit'
+import { t } from '../core/i18n'
 
 // TalkyHub's own brand art, taken from threadhub-web-landing so the credit matches the site it
 // links to: the mark is public/favicon.svg (drawn for small sizes, which is all this ever is) and
@@ -66,11 +67,11 @@ export function Credit() {
         // penalty and keeps customers' pages clean. noopener/noreferrer: the new tab gets no handle
         // on the customer's page, and no URL of it.
         rel="noopener noreferrer nofollow"
-        aria-label="Powered by TalkyHub (opens in a new tab)"
+        aria-label={t('poweredByLabel')}
       >
         {/* The space is for plain-text readers (reader mode, copy, assistive tech that skips
             aria-label). Whitespace-only text isn't a flex item, so the layout doesn't move. */}
-        <span>Powered by</span> <TalkyHubMark size={13} />
+        <span>{t('poweredBy')}</span> <TalkyHubMark size={13} />
         <Wordmark />
       </a>
     </div>

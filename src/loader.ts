@@ -7,6 +7,8 @@ import type { AppearanceOverrides } from './core/config'
 import { callHost, closeWidget, isOpen, openWidget, pinOpen, toggleWidget, unread } from './core/store'
 import { useMemoryStorage } from './core/session'
 import { BUILD } from './core/version'
+import { detectLocale, locale, matchLocale } from './core/i18n'
+import type { Locale } from './core/i18n'
 import type { HostUser } from './core/identity'
 import type { WidgetConfig } from './core/types'
 import css from './widget/styles.css?inline'
@@ -29,12 +31,41 @@ interface Settings {
   // Render the conversation inside this element (or selector) instead of floating: always open,
   // no launcher. For a /support page or a full-screen chat in an app's web view.
   container?: string | HTMLElement
+  // The widget's own language: 'ru' or 'en'. Unset or 'auto' follows the page's <html lang>, then
+  // the visitor's browser. What the admin typed (greeting, labels) is shown as typed either way.
+  locale?: string
   // The dashboard's live preview (preview.html): fake chat, nothing stored, settings arrive by
   // postMessage from the app. Not something to set on a real site.
   preview?: boolean
 }
 
 const HOST_ID = 'talkyhub-widget-host'
+
+// null is 'auto': follow the page. A site whose language switch rewrites <html lang> — what most
+// i18n libraries do — takes the widget along with it, no code needed.
+let chosenLocale: Locale | null = null
+const applyLocale = () => {
+  locale.value = chosenLocale ?? detectLocale()
+}
+
+function setLocale(value: unknown): void {
+  if (value === undefined || value === null || value === '' || value === 'auto') {
+    chosenLocale = null
+  } else {
+    const l = matchLocale(value)
+    if (!l) {
+      console.warn(`[TalkyHub] locale "${String(value)}" is not supported; use "ru", "en" or "auto".`)
+      return
+    }
+    chosenLocale = l
+  }
+  applyLocale()
+}
+
+applyLocale()
+new MutationObserver(() => {
+  if (!chosenLocale) applyLocale()
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
 
 // Runtime API for the host page. Defined synchronously, the moment this script executes, so an
 // app can call it as soon as its own auth resolves; calls that arrive before the widget has
@@ -61,6 +92,14 @@ const api = {
   toggle(): void {
     toggleWidget()
   },
+  /** Switch the widget's language: 'ru', 'en', or 'auto' to follow the page again. */
+  setLocale(value: Locale | 'auto'): void {
+    setLocale(value)
+  },
+  /** The language the widget is showing right now. */
+  get locale(): Locale {
+    return locale.value
+  },
 }
 ;(window as unknown as { TalkyHub?: typeof api }).TalkyHub = api
 
@@ -74,6 +113,7 @@ function readSettings(): Settings {
     appearance: { accent: d?.accent, position: d?.position, launcher: d?.launcher },
     hideLauncher: d?.hideLauncher as Settings['hideLauncher'], // "true" | "mobile", see hideLauncherMode
     container: d?.container,
+    locale: d?.locale,
   }
 }
 
@@ -120,6 +160,7 @@ async function boot(): Promise<void> {
   const settings = readSettings()
   if (settings.preview) return bootPreview()
   const { token, apiBase = '', appearance, user } = settings
+  setLocale(settings.locale)
 
   const container = resolveContainer(settings.container)
   const mount = createMount(container)
@@ -143,7 +184,8 @@ const PREVIEW_PARENTS = [/^https:\/\/app\.talkyhub\.ru$/, /^http:\/\/(localhost|
 // The dashboard preview: the real Widget on the mock transport, fed the same /config-shaped
 // object the API serves, so every field goes through the same validation as on a live site.
 //
-//   app → preview  { type: 'talkyhub:preview:config', config: <GET /config body>, open?: boolean }
+//   app → preview  { type: 'talkyhub:preview:config', config: <GET /config body>, open?: boolean,
+//                    locale?: 'ru' | 'en' }   the dashboard's own language; else the browser's
 //   preview → app  { type: 'talkyhub:preview:ready', version }   once listening; send config then
 function bootPreview(): void {
   useMemoryStorage()
@@ -158,8 +200,9 @@ function bootPreview(): void {
 
   window.addEventListener('message', (e: MessageEvent) => {
     if (e.source !== window.parent || !PREVIEW_PARENTS.some((r) => r.test(e.origin))) return
-    const d = e.data as { type?: string; config?: unknown; open?: boolean } | null
+    const d = e.data as { type?: string; config?: unknown; open?: boolean; locale?: unknown } | null
     if (d?.type !== 'talkyhub:preview:config') return
+    setLocale(d.locale)
     show(parseRemoteConfig(base, d.config))
     // Opens on the first config — the panel is what the admin is styling — then leaves the
     // open/closed state to them, unless the app says otherwise.

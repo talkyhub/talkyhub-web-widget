@@ -6,6 +6,7 @@ import { Composer } from './Composer'
 import { PreChat } from './PreChat'
 import { Channels } from './Channels'
 import { Credit } from './Credit'
+import { t } from '../core/i18n'
 
 // `channels` is passed in rather than read off config: on a phone the messenger row lives
 // inside the panel, on a desktop it floats beside the launcher, and Widget owns that choice.
@@ -17,7 +18,7 @@ export function Panel({ config, channels }: { config: WidgetConfig; channels: Ch
     <div
       class={`tk-panel ${isOpen.value ? 'is-open' : ''}`}
       role={inline ? 'region' : 'dialog'}
-      aria-label={`Chat with ${config.agentName}`}
+      aria-label={t('chatWith', { name: config.agentName })}
       aria-hidden={!isOpen.value}
     >
       <Header config={config} />

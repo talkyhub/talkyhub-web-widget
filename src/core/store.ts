@@ -9,6 +9,9 @@ export const isOpen = signal(false)
 export const messages = signal<Message[]>([])
 export const agentTyping = signal(false)
 export const unread = signal(0)
+// The newest agent message the visitor hasn't seen, previewed above the launcher. Cleared by
+// opening the chat; dismissing it hides the card but keeps the count.
+export const nudge = signal<Message | null>(null)
 // True while the pre-chat form is standing between the visitor and the thread. Set by
 // Widget on mount; cleared by submitPreChat(), which arms the session for the first message.
 export const preChatPending = signal(false)
@@ -80,6 +83,40 @@ export function pinOpen(): void {
 export function openWidget(): void {
   isOpen.value = true
   unread.value = 0
+  nudge.value = null
+}
+
+export function dismissNudge(): void {
+  nudge.value = null
+}
+
+export function clearUnread(): void {
+  unread.value = 0
+  nudge.value = null
+}
+
+/**
+ * Agent messages in `list` the visitor hasn't seen: those after the last one they had on screen
+ * (`seenId`) and after their own last message, since replying means they read what came before.
+ * With neither in the list, every agent message is new.
+ */
+export function unseen(list: readonly Message[], seenId: string | undefined): Message[] {
+  let from = -1
+  list.forEach((m, i) => {
+    if (m.author === 'visitor' || (seenId && m.id === seenId)) from = i
+  })
+  return list.slice(from + 1).filter((m) => m.author === 'agent')
+}
+
+// A returning visitor's history may hold replies that landed while no page was open. Counted
+// only with the panel shut: an open panel is showing them. A card the visitor already closed
+// stays closed; the badge still counts it.
+export function markUnseen(list: readonly Message[], seenId: string | undefined, dismissedId?: string): void {
+  if (isOpen.value) return
+  const fresh = unseen(list, seenId)
+  const last = fresh[fresh.length - 1]
+  unread.value = fresh.length
+  nudge.value = last && last.id !== dismissedId ? last : null
 }
 export function closeWidget(): void {
   if (pinned) return
@@ -110,7 +147,10 @@ export function pushMessage(m: Message): void {
   }
   if (list.some((x) => x.id === m.id)) return
   messages.value = [...list, m]
-  if (m.author === 'agent' && !isOpen.value) unread.value += 1
+  if (m.author === 'agent' && !isOpen.value) {
+    unread.value += 1
+    nudge.value = m
+  }
 }
 
 /**

@@ -4,18 +4,11 @@ import { prefill, prefillSkips, submitPreChat } from '../core/store'
 import { remainingFields } from '../core/identity'
 import { validateCustom, validateEmail, validateName, validatePhone } from '../core/validate'
 import type { FieldResult } from '../core/validate'
+import { t } from '../core/i18n'
+import type { MessageKey } from '../core/i18n'
 
-const LABELS: Record<PreChatField, string> = {
-  name: 'Your name',
-  email: 'Email',
-  phone: 'Phone',
-}
-
-const PLACEHOLDERS: Record<PreChatField, string> = {
-  name: 'Jane Doe',
-  email: 'jane@example.com',
-  phone: '+1 555 123 4567',
-}
+// An error code from validate.ts, in the widget's language. '' and undefined are "no error".
+const errorText = (code: string | undefined) => (code ? t(`error.${code}` as MessageKey) : '')
 
 const INPUT_TYPE: Record<PreChatField, string> = {
   name: 'text',
@@ -112,14 +105,14 @@ export function PreChat({ config }: { config: WidgetConfig }) {
   return (
     <form class="tk-prechat" onSubmit={submit} novalidate>
       <p class="tk-prechat-intro">
-        {config.greeting ?? 'Leave your details and we’ll get right back to you.'}
+        {config.greeting ?? t('preChatIntro')}
       </p>
       {fields.map((f) => {
-        const err = touched ? errors[f] : ''
+        const err = touched ? errorText(errors[f]) : ''
         const id = `tk-pc-${f}`
         return (
           <label class="tk-field" key={f} for={id}>
-            <span class="tk-field-label">{LABELS[f]}</span>
+            <span class="tk-field-label">{t(`field.${f}` as const)}</span>
             <input
               id={id}
               class={`tk-field-input ${err ? 'has-error' : ''}`}
@@ -131,7 +124,7 @@ export function PreChat({ config }: { config: WidgetConfig }) {
               // Our own check is the authority (the native one rejects nothing useful and
               // its bubble can't be styled), but the right keyboard on mobile is free.
               inputMode={f === 'email' ? 'email' : f === 'phone' ? 'tel' : undefined}
-              placeholder={PLACEHOLDERS[f]}
+              placeholder={t(`placeholder.${f}` as const)}
               value={valueOf(f)}
               aria-invalid={!!err}
               aria-describedby={err ? `${id}-err` : undefined}
@@ -151,12 +144,12 @@ export function PreChat({ config }: { config: WidgetConfig }) {
           field={f}
           id={`tk-pc-x${i}`}
           value={answers[f.key]}
-          error={touched ? customErrors[f.key] : ''}
+          error={touched ? errorText(customErrors[f.key]) : ''}
           onAnswer={(raw) => answer(f, raw)}
         />
       ))}
       <button class="tk-prechat-go" type="submit">
-        Start chat
+        {t('startChat')}
       </button>
     </form>
   )
@@ -220,11 +213,11 @@ function CustomInput({
     <label class="tk-field" for={id}>
       <span class="tk-field-label">
         {field.label}
-        {!field.required && <span class="tk-field-optional"> · optional</span>}
+        {!field.required && <span class="tk-field-optional"> · {t('optional')}</span>}
       </span>
       {field.type === 'list' ? (
         <select {...common} value={text} onChange={(e) => onAnswer((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="">Choose…</option>
+          <option value="">{t('choose')}</option>
           {field.options.map((o) => (
             <option key={o} value={o}>
               {o}

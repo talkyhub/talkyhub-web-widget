@@ -1,10 +1,15 @@
 import { useEffect, useRef } from 'preact/hooks'
+import { effect } from '@preact/signals'
 import type { Attributes, Contact, Message, WidgetConfig } from '../core/types'
 import { createTransport } from '../core/transport'
 import {
   isOpen,
   attachTransport,
+  clearUnread,
   closeWidget,
+  dismissNudge,
+  markUnseen,
+  messages,
   onStartSession,
   prefill,
   prefillSkips,
@@ -23,7 +28,9 @@ import { themeVars } from '../core/theme'
 import { Panel } from './Panel'
 import { Launcher, launcherHidden, launcherShape } from './Launcher'
 import { Channels } from './Channels'
+import { Nudge } from './Nudge'
 import { useCompact } from './useCompact'
+import { t as translate } from '../core/i18n'
 
 // `user` is the host app's signed-in user from window.talkyhubSettings. It is known before the
 // first render, so the form-or-session decision can use it: a signed-in user never sees the
@@ -44,12 +51,16 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
       },
       // A returning visitor's server history replaces the client greeting. An empty history (a
       // verified user moved onto a brand-new conversation) keeps the greeting, not a blank panel.
-      onHistory: (list) => setMessages(list.length ? list : greeting()),
+      onHistory: (list) => {
+        setMessages(list.length ? list : greeting())
+        const s = loadSession(config.token)
+        markUnseen(list, s.seenId, s.dismissedId)
+      },
       // An agent closed the thread. Say so rather than leaving the visitor to guess why
       // replies stopped — and don't disable the composer: the API reopens a freshly
       // resolved conversation, so typing again is a supported thing to do.
       onResolved: (id) => {
-        pushNotice(`sys_resolved_${id}`, 'This conversation was marked resolved.')
+        pushNotice(`sys_resolved_${id}`, translate('resolved'))
         // And stop treating it as live. `conversationId` is what tells the next page load to
         // resume — but resuming a RESOLVED thread means POST /session, and the server has no
         // open conversation to return, so it creates a fresh one before the visitor has typed
@@ -61,7 +72,7 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
       // The server rolled this message into a new conversation. The divider is what keeps
       // the panel honest: everything above it belongs to the closed thread and no agent is
       // reading it any more.
-      onRollover: (id, echoId) => pushNotice(`sys_new_${id}`, 'Started a new conversation.', echoId),
+      onRollover: (id, echoId) => pushNotice(`sys_new_${id}`, translate('newConversation'), echoId),
     })
     attachTransport(t)
 
@@ -154,6 +165,7 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
       appliedKey = null
       started = false
       setMessages(greeting())
+      clearUnread()
       closeWidget()
       if (next.identifier) saveSession(config.token, { ...loadSession(config.token), identifier: next.identifier })
       boot()
@@ -212,13 +224,28 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
     registerHost({ setUser: applyUser, reset: () => resetAll() })
     boot()
 
+    // Whatever the open panel shows has been seen. Remembered so replies that land after the
+    // visitor leaves the page still raise the badge when they come back (markUnseen above).
+    const stopSeen = effect(() => {
+      if (!isOpen.value) return
+      const last = messages.value.filter((m) => m.author === 'agent' && m.id !== 'greeting').pop()
+      const s = loadSession(config.token)
+      if (last && s.seenId !== last.id) saveSession(config.token, { ...s, seenId: last.id })
+    })
+
     return () => {
+      stopSeen()
       registerHost(null)
       epoch++
       t.stop()
       preChatPending.value = false
     }
   }, [])
+
+  const dismiss = (id: string) => {
+    saveSession(config.token, { ...loadSession(config.token), dismissedId: id })
+    dismissNudge()
+  }
 
   const { accent, onAccent, position, launcher } = config.appearance
   const inline = config.display.mode === 'inline'
@@ -304,6 +331,8 @@ export function Widget({ config, user }: { config: WidgetConfig; user?: HostUser
         <Channels channels={config.channels} variant="float" originRight={position !== 'bottom-left'} />
       )}
       {!noLauncher && <Launcher config={config} />}
+      {/* After the launcher, so hovering the label card's channel menu can hide it in CSS. */}
+      {!noLauncher && !open && <Nudge agentName={config.agentName} onDismiss={dismiss} />}
     </div>
   )
 }

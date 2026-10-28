@@ -21,6 +21,7 @@
   <body>
     <form id="f">
       <label>accent <input name="accent" type="color" value="#874efe" /></label>
+      <label>language <select name="locale"><option>ru</option><option>en</option></select></label>
       <label>launcher <select name="launcher"><option>label</option><option>mascot</option><option>bubble</option></select></label>
       <label>position <select name="position"><option>bottom-right</option><option>bottom-left</option></select></label>
       <label>launcher text <input name="launcher_text" value="Чат с поддержкой" /></label>
@@ -56,7 +57,8 @@
         },
         channels: [{ kind: 'telegram', url: 'https://t.me/verificahub', label: 'Telegram' }],
       })
-      const send = (frame) => frame.contentWindow.postMessage({ type: 'talkyhub:preview:config', config: config() }, location.origin)
+      const send = (frame) =>
+        frame.contentWindow.postMessage({ type: 'talkyhub:preview:config', config: config(), locale: f.locale.value }, location.origin)
       addEventListener('message', (e) => {
         if (e.data?.type !== 'talkyhub:preview:ready') return
         document.getElementById('log').textContent += `ready ${e.data.version}\n`

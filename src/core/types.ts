@@ -98,8 +98,8 @@ export interface WidgetConfig {
     // 'label' is the Jivo/Intercom-style greeting card: a pill carrying an invitation to
     // chat. Chatwoot calls the same shape `expanded_bubble` + `launcherTitle`.
     launcher: 'mascot' | 'bubble' | 'label'
-    /** Copy inside the 'label' launcher. Ignored by the other two. */
-    launcherText: string
+    /** Copy inside the 'label' launcher; unset shows the built-in invitation in the widget's language. */
+    launcherText?: string
     /**
      * Open the panel as a modal: the page behind it dims, Escape and a click on the backdrop
      * close it, and focus is held inside while it is open.

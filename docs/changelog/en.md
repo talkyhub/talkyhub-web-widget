@@ -9,6 +9,24 @@ sidebar_position: 3
 Changes to the website chat widget (cdn.talkyhub.ru/widget/v1/loader.js), newest first. The embed snippet
 never changes: updates reach every site on their own, within five minutes of a release.
 
+## 1.6.0 — 2026-10-28
+
+### Added
+
+- **New messages you can't miss** — while the chat is closed, an agent's reply shows as a card above
+  the chat button: their name and the start of the message on one line, plus a bouncing count on
+  the button. A click opens the chat, the cross hides the card. Replies that arrived while the
+  visitor was away show on their next visit too.
+- **Russian and English** — buttons, the pre-chat form, hints and error messages now follow the
+  site's language: the widget reads `<html lang>`, and falls back to the visitor's browser. Set it
+  explicitly with `data-locale="ru"` or `"en"`, or switch on the fly with
+  `TalkyHub.setLocale('en')`. If the site changes its own `<html lang>`, the widget follows. Texts
+  from the channel settings are shown as written.
+
+### Changed
+
+- Email and phone channels without a label now show the address or number itself as their tooltip.
+
 ## 1.5.0 — 2026-10-28
 
 ### Added

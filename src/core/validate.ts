@@ -15,15 +15,31 @@
 // This is UX, not enforcement. Anything that matters has to be re-validated server-side;
 // a POST to /session bypasses this file entirely.
 
+// What went wrong, as a code: the form shows it in the widget's language (i18n.ts, `error.<code>`).
+export type ErrorCode =
+  | 'required'
+  | 'email'
+  | 'emailLong'
+  | 'phone'
+  | 'phoneShort'
+  | 'phoneLong'
+  | 'nameLong'
+  | 'number'
+  | 'numberLarge'
+  | 'link'
+  | 'date'
+  | 'option'
+  | 'textLong'
+
 export interface FieldResult {
-  /** null when valid; otherwise a message to show under the field. */
-  error: string | null
+  /** null when valid; otherwise the code of the message to show under the field. */
+  error: ErrorCode | null
   /** Canonical form to send to the API. Only meaningful when error is null. */
   value: string
 }
 
 const ok = (value: string): FieldResult => ({ error: null, value })
-const bad = (error: string, value = ''): FieldResult => ({ error, value })
+const bad = (error: ErrorCode, value = ''): FieldResult => ({ error, value })
 
 // RFC 5321 limits. A longer address is not deliverable, whatever its shape.
 const MAX_LOCAL = 64
@@ -41,25 +57,25 @@ const HTML_EMAIL =
 export function validateEmail(raw: string): FieldResult {
   // Some mobile keyboards and paste sources add a trailing space or a non-breaking one.
   const v = raw.replace(/\s+/g, ' ').trim()
-  if (!v) return bad('Required')
-  if (v.length > MAX_EMAIL) return bad('That address is too long')
-  if (!HTML_EMAIL.test(v)) return bad('Enter a valid email')
+  if (!v) return bad('required')
+  if (v.length > MAX_EMAIL) return bad('emailLong')
+  if (!HTML_EMAIL.test(v)) return bad('email')
 
   const at = v.lastIndexOf('@')
   const local = v.slice(0, at)
   const domain = v.slice(at + 1)
-  if (local.length > MAX_LOCAL) return bad('That address is too long')
+  if (local.length > MAX_LOCAL) return bad('emailLong')
 
   // The HTML regex accepts a dotless domain (`jane@localhost`, `jane@intranet`). Valid on a
   // LAN, never what someone means in a support form on the public web — and a silent typo
   // for `jane@localhost.com`. Requiring a dot here is the one place we are stricter.
   const labels = domain.split('.')
-  if (labels.length < 2) return bad('Enter a valid email')
+  if (labels.length < 2) return bad('email')
 
   const tld = labels[labels.length - 1]
   // Two chars minimum, letters only — except punycode IDNs, which are `xn--` plus ASCII.
   if (!/^[a-zA-Z]{2,}$/.test(tld) && !/^xn--[a-z0-9-]+$/i.test(tld)) {
-    return bad('Enter a valid email')
+    return bad('email')
   }
 
   // Addresses are case-insensitive in the domain; the local part technically is not, so
@@ -84,25 +100,25 @@ const MAX_DIGITS = 15
  */
 export function validatePhone(raw: string): FieldResult {
   const v = raw.trim()
-  if (!v) return bad('Required')
+  if (!v) return bad('required')
 
   // Letters are the giveaway for a vanity number or a pasted label ("tel: 555-CALL").
-  if (/[A-Za-z]/.test(v)) return bad('Enter a valid phone number')
-  if (/[^\d\s+()./-]/.test(v)) return bad('Enter a valid phone number')
+  if (/[A-Za-z]/.test(v)) return bad('phone')
+  if (/[^\d\s+()./-]/.test(v)) return bad('phone')
 
   // '00' is the international prefix in most of the world; treat it as '+'.
   let normalized = v.replace(/[\s()./-]/g, '')
   if (normalized.startsWith('00')) normalized = '+' + normalized.slice(2)
 
   // A '+' anywhere but the front means the number was mangled in transit.
-  if (normalized.slice(1).includes('+')) return bad('Enter a valid phone number')
+  if (normalized.slice(1).includes('+')) return bad('phone')
 
   const digits = normalized.replace(/\D/g, '')
-  if (digits.length < MIN_DIGITS) return bad('That number looks too short')
-  if (digits.length > MAX_DIGITS) return bad('That number looks too long')
+  if (digits.length < MIN_DIGITS) return bad('phoneShort')
+  if (digits.length > MAX_DIGITS) return bad('phoneLong')
 
   if (normalized.startsWith('+')) {
-    return E164.test(normalized) ? ok(normalized) : bad('Enter a valid phone number')
+    return E164.test(normalized) ? ok(normalized) : bad('phone')
   }
 
   // No country code. Keep the digits as typed — an agent in the customer's own country
@@ -117,8 +133,8 @@ const MAX_NAME = 150
 
 export function validateName(raw: string): FieldResult {
   const v = raw.replace(/\s+/g, ' ').trim()
-  if (!v) return bad('Required')
-  if (v.length > MAX_NAME) return bad('That name is too long')
+  if (!v) return bad('required')
+  if (v.length > MAX_NAME) return bad('nameLong')
   return ok(v)
 }
 
@@ -130,7 +146,7 @@ export function validateName(raw: string): FieldResult {
 
 /** `value` is what goes in `attributes`; undefined means the field was left blank and is not sent. */
 export interface CustomResult {
-  error: string | null
+  error: ErrorCode | null
   value?: string | number | boolean
 }
 
@@ -181,26 +197,26 @@ export function validateCustom(
 ): CustomResult {
   if (field.type === 'checkbox') {
     // A required checkbox is a consent box: it has to be ticked. Otherwise unticked is an answer.
-    if (field.required && raw !== true) return { error: 'Required' }
+    if (field.required && raw !== true) return { error: 'required' }
     return { error: null, value: raw === true }
   }
   const v = String(raw).replace(/\s+/g, ' ').trim()
-  if (!v) return field.required ? { error: 'Required' } : { error: null }
+  if (!v) return field.required ? { error: 'required' } : { error: null }
   switch (field.type) {
     case 'number': {
       const n = parseNumber(v)
-      if (n === null) return { error: 'Enter a number' }
-      return Math.abs(n) < MAX_NUMBER ? { error: null, value: n } : { error: 'That number is too large' }
+      if (n === null) return { error: 'number' }
+      return Math.abs(n) < MAX_NUMBER ? { error: null, value: n } : { error: 'numberLarge' }
     }
     case 'link':
-      return isLink(v) ? { error: null, value: v } : { error: 'Enter a valid link' }
+      return isLink(v) ? { error: null, value: v } : { error: 'link' }
     case 'date':
-      return isDate(v) ? { error: null, value: v } : { error: 'Enter a valid date' }
+      return isDate(v) ? { error: null, value: v } : { error: 'date' }
     case 'list': {
       const option = field.options.find((o) => o.toLowerCase() === v.toLowerCase())
-      return option ? { error: null, value: option } : { error: 'Choose one of the options' }
+      return option ? { error: null, value: option } : { error: 'option' }
     }
     default:
-      return v.length > MAX_TEXT ? { error: 'That answer is too long' } : { error: null, value: v }
+      return v.length > MAX_TEXT ? { error: 'textLong' } : { error: null, value: v }
   }
 }

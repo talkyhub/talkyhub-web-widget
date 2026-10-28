@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks'
 import { sendMessage } from '../core/store'
 import { EmojiIcon, PaperclipIcon, SendIcon } from './icons'
 import { Credit } from './Credit'
+import { t } from '../core/i18n'
 
 // Laid out like Jivo's: a borderless field that grows with the message, a round send button on
 // its right, and a row of tools underneath. Attach and emoji are rendered but disabled — the
@@ -44,7 +45,7 @@ export function Composer() {
           ref={ref}
           class="tk-input"
           rows={1}
-          placeholder="Write a message…"
+          placeholder={t('writeMessage')}
           value={text}
           onInput={(e) => {
             setText((e.currentTarget as HTMLTextAreaElement).value)
@@ -57,7 +58,7 @@ export function Composer() {
             }
           }}
         />
-        <button class="tk-send" onClick={submit} disabled={!text.trim()} aria-label="Send message">
+        <button class="tk-send" onClick={submit} disabled={!text.trim()} aria-label={t('send')}>
           <SendIcon size={18} />
         </button>
       </div>
@@ -65,10 +66,10 @@ export function Composer() {
           whitespace and pushed the field up the panel for nothing. */}
       <div class="tk-compose-foot">
         <div class="tk-compose-tools">
-          <button class="tk-tool" type="button" disabled title="Attachments — coming soon" aria-label="Attach a file (coming soon)">
+          <button class="tk-tool" type="button" disabled title={t('attachSoonTip')} aria-label={t('attachSoon')}>
             <PaperclipIcon size={17} />
           </button>
-          <button class="tk-tool" type="button" disabled title="Emoji — coming soon" aria-label="Emoji (coming soon)">
+          <button class="tk-tool" type="button" disabled title={t('emojiSoonTip')} aria-label={t('emojiSoon')}>
             <EmojiIcon size={17} />
           </button>
         </div>

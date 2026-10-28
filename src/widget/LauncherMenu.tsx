@@ -1,6 +1,7 @@
 import type { Channel } from '../core/types'
 import { BrandMark, channelBackground } from './brands'
 import { ChatIcon } from './icons'
+import { t } from '../core/i18n'
 
 // The list that unfolds above the `label` launcher on hover — Jivo's pattern. It exists because
 // a channel's `label` has nowhere else to be read: the round row can only show marks, so a
@@ -11,7 +12,7 @@ import { ChatIcon } from './icons'
 // focusing the card reveals it and Tab walks straight into the rows.
 export function LauncherMenu({ channels, onChat }: { channels: Channel[]; onChat: () => void }) {
   return (
-    <nav class="tk-lmenu" aria-label="Other ways to reach us">
+    <nav class="tk-lmenu" aria-label={t('otherWays')}>
       {channels.map((c) => (
         <a
           key={c.url}
@@ -30,7 +31,7 @@ export function LauncherMenu({ channels, onChat }: { channels: Channel[]; onChat
         <span class="tk-lmenu-icon is-chat">
           <ChatIcon size={16} />
         </span>
-        <span class="tk-lmenu-label">Write in chat</span>
+        <span class="tk-lmenu-label">{t('writeInChat')}</span>
       </button>
     </nav>
   )

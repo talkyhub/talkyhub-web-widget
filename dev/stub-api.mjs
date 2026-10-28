@@ -86,6 +86,12 @@ function emit(c, event, data) {
     res.write(`id: ${randomUUID()}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
 }
+// Stored as well as streamed, so a page that wasn't listening gets it in the next load's history.
+function agentSays(c, content) {
+  const m = { id: randomUUID(), content, author: 'agent', created_at: now() }
+  c.messages.push(m)
+  emit(c, 'message', m)
+}
 function issue(c) {
   const token = 'sess_' + randomUUID()
   S.byToken.set(token, c)
@@ -189,7 +195,7 @@ http.createServer(async (req, res) => {
 
     const msg = { id: randomUUID(), content: b.content, author: 'visitor', created_at: now(), echo_id: b.echo_id }
     c.messages.push({ ...msg, echo_id: undefined })
-    setTimeout(() => emit(c, 'message', { id: randomUUID(), content: 'Принято, смотрим.', author: 'agent', created_at: now() }), 500)
+    setTimeout(() => agentSays(c, 'Принято, смотрим.'), 500)
     return json(res, { message: msg, conversation_id: c.id, session_token: rolled })
   }
 
@@ -220,6 +226,13 @@ http.createServer(async (req, res) => {
       n++
     }
     return json(res, { resolved: n })
+  }
+  if (p === '/__agent') {
+    // An agent reply on every conversation, whether or not a page is listening: the unread badge
+    // and preview card, live or on the next load.
+    const text = url.searchParams.get('text') || 'Посмотрели ваш вопрос — всё готово, можно проверять.'
+    for (const c of S.convs.values()) agentSays(c, text)
+    return json(res, { sent: S.convs.size })
   }
   if (p === '/__cold') { S.rollNext = true; return json(res, { ok: true, note: 'next message on a resolved thread starts a new conversation' }) }
   if (p === '/__state') {

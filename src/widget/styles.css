@@ -91,6 +91,40 @@
 }
 .tk-launch.is-bubble .tk-badge { top: -2px; right: -2px; }
 
+/* ---- nudge : the newest unseen reply, previewed above the launcher ---- */
+.tk-nudge {
+  position: fixed; right: 20px; bottom: 108px; z-index: 2147483000;
+  width: 300px; max-width: calc(100vw - 40px);
+  transition: opacity 0.15s ease, visibility 0.15s;
+}
+.tk.launcher-bubble .tk-nudge { bottom: 92px; }
+.tk.launcher-label .tk-nudge { bottom: 86px; }
+.tk.is-left .tk-nudge { right: auto; left: 20px; }
+/* the label card's channel menu opens in the same spot */
+.tk-launch-wrap:hover ~ .tk-nudge, .tk-launch-wrap:focus-within ~ .tk-nudge { opacity: 0; visibility: hidden; }
+.tk-nudge-card {
+  display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 12px 14px 13px;
+  text-align: left; cursor: pointer; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: 0 12px 36px -10px rgba(var(--shadow-rgb), 0.42);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.tk-nudge-card:hover { transform: translateY(-2px); box-shadow: 0 16px 40px -10px rgba(var(--shadow-rgb), 0.5); }
+.tk-nudge-head { display: flex; align-items: center; gap: 8px; padding-right: 18px; min-width: 0; }
+.tk-av.tk-nudge-av { width: 26px; height: 26px; }
+.tk-nudge-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.tk-nudge-more {
+  flex: none; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--crit); color: #fff;
+  font: 600 11px/18px ui-monospace, "SF Mono", Menlo, monospace;
+}
+.tk-nudge-text { font-size: 14px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-nudge-x {
+  position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; color: var(--faint); background: transparent;
+}
+.tk-nudge-x:hover { color: var(--ink); background: var(--surface-2); }
+.tk-nudge-x svg { display: block; }
+
 /* ---- channel links : round brand buttons beside the launcher (or inside the panel) ---- */
 .tk-channels { display: flex; gap: 8px; }
 .tk-ch {
@@ -387,6 +421,11 @@ select.tk-field-input { cursor: pointer; }
   .tk-typing i { animation: tk-blink 1.25s infinite ease-in-out; }
   .tk-typing i:nth-child(2) { animation-delay: 0.18s; }
   .tk-typing i:nth-child(3) { animation-delay: 0.36s; }
+  /* a new reply: the badge pops, the preview card rises into place */
+  .tk-badge { animation: tk-pop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes tk-pop { 0% { transform: scale(0.3); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  .tk-nudge { animation: tk-nudge-in 0.34s cubic-bezier(0.2, 0.8, 0.25, 1); }
+  @keyframes tk-nudge-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
   @keyframes tk-blink { 0%, 80%, 100% { opacity: 0.28; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 }
 

@@ -1,7 +1,8 @@
 import type { Message as Msg } from '../core/types'
+import { locale } from '../core/i18n'
 
 function fmtTime(at: number): string {
-  return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return new Date(at).toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
 }
 
 interface Props {

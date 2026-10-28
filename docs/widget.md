@@ -30,6 +30,7 @@ Three layers decide what a visitor sees, later layers winning over earlier ones:
 | `data-position` | no | Appearance override. |
 | `data-hide-launcher` | no | `true` or `mobile` — see [Display and page integration](#display-and-page-integration). |
 | `data-container` | no | CSS selector to render the chat inline — same section. |
+| `data-locale` | no | `ru`, `en` or `auto` (default) — see [Language](#language). |
 | `data-launcher` | no | Appearance override. |
 
 The equivalent object form, which takes precedence if present:
@@ -48,6 +49,29 @@ Overrides exist for sites that need placement to differ per page (a checkout flo
 launcher off the "Pay" button, say). They're validated exactly like remote values, and
 deliberately cover **appearance only** — pre-chat and greetings are inbox policy and stay
 server-owned. `window.chatwootSettings` draws the same line.
+
+### Language
+
+The widget's own copy — buttons, form labels, placeholders, validation messages, notices — is
+built in, in Russian and English. What the admin typed in the dashboard (agent name, greeting,
+launcher text, custom field labels, channel labels) is shown as typed, in whatever language
+it is. Only the built-in copy around it is switched.
+
+| How | Effect |
+|---|---|
+| nothing, or `locale: 'auto'` | the page's `<html lang>`, then the visitor's browser languages, then English |
+| `locale: 'ru'` / `data-locale="ru"` | always Russian (same for `en`) |
+| `TalkyHub.setLocale('en')` | switch now, without a reload; `'auto'` goes back to following the page |
+| `TalkyHub.locale` | the language showing right now |
+
+The page wins over the browser because the greeting is written for the site: a Russian site seen
+in an English browser should get a Russian widget. On `auto`, the widget also follows the page
+when its `<html lang>` changes, so a site whose RU/EN switch rewrites it (what most i18n
+libraries do) takes the widget along with no code. Many site templates ship `lang="en"` whatever
+the content, so a Russian site that never set its `lang` should pass `data-locale="ru"`.
+
+Strings live in [`src/core/i18n.ts`](../src/core/i18n.ts). The Russian dictionary is typed
+against the English one, so a missing translation is a type error.
 
 `talkyhubSettings.user` identifies a signed-in user — prefill for the pre-chat form, and with
 an HMAC, verified identity that follows the user across devices. It has its own reference:
@@ -96,6 +120,25 @@ remembered). An `<a href="/support" data-talkyhub-open>` still works as a link w
 and fires again with `0` when it opens. It is what a page with a hidden launcher uses to badge
 its own button.
 
+### New-message card
+
+With the launcher showing, an agent reply that arrives while the panel is closed does three things:
+
+- the badge on the launcher counts it, and pops each time;
+- a card rises above the launcher with the agent's name and a **teaser** of the reply: one line,
+  at most 60 characters, cut at a word. When more than one reply is waiting, the newest is shown
+  with a `+N` for the rest.
+- the card is a live region, so a screen reader announces it.
+
+A click on the card opens the chat. The cross hides the card but keeps the count, and that
+reply's card stays hidden on later pages; the next reply gets a card of its own.
+
+Replies that land while **no page is open** count too. The session remembers the last agent
+message the visitor had on screen (`seenId`). When the next page load's history has agent
+messages after it, and after the visitor's own last message, they raise the badge and the card
+as if they had just arrived. It is an id, not a timestamp, because the browser's clock and the
+server's need not agree.
+
 ### Inline: the chat as part of the page
 
 For a dedicated `/support` page, a help-centre sidebar, or the web view of a mobile app:
@@ -133,13 +176,15 @@ and the screen after creating a web inbox). It is the real bundle with `talkyhub
 
 ```text
 preview → app   { type: 'talkyhub:preview:ready', version }          once it is listening
-app → preview   { type: 'talkyhub:preview:config', config, open? }   on ready, then on every edit
+app → preview   { type: 'talkyhub:preview:config', config, open?, locale? }   on ready, then on every edit
 ```
 
 `config` is the **`GET /config` body**, so whatever the admin types goes through the same parsing
 and validation as on a live site, and the preview can't show something the site won't.
 Appearance edits re-render in place. A greeting or pre-chat change remounts the widget, since
-both are decided once when it mounts. That is what a reload does on a real site.
+both are decided once when it mounts. That is what a reload does on a real site. `locale`
+(`ru` | `en`) is the dashboard's own language; without it the admin's browser decides, since the
+preview page sets no `lang` of its own.
 
 Only `https://app.talkyhub.ru` and `localhost` may drive it. The page checks `event.origin`, and
 nginx sends the same list as `frame-ancestors`. The build points the page at the content-hashed
@@ -410,7 +455,8 @@ there is no state in which it is gone for good.
 [`src/core/__tests__/validate.test.ts`](../src/core/__tests__/validate.test.ts) — 50 cases
 that are the real contract. `npm test`.
 
-Each validator returns `{ error, value }`: `error` is the message shown under the field,
+Each validator returns `{ error, value }`: `error` is a code (`required`, `email`, …) that the
+form shows in the widget's language,
 `value` the **normalised** form that goes to the API. Normalising matters as much as
 rejecting — `8 (999) 123-45-67` and `89991234567` have to resolve to one contact, not two.
 
@@ -563,11 +609,13 @@ details into the next one. Keying it to the conversation avoids both, and costs 
 the flag did.
 
 Nothing about the answers is persisted — they travel to the server with the first message. The
-stored session is exactly three opaque fields:
+stored session is a handful of opaque fields:
 
 ```json
-{ "sourceId": "src_…", "conversationId": "…", "identifier": "…" }
+{ "sourceId": "src_…", "conversationId": "…", "identifier": "…", "seenId": "…", "dismissedId": "…" }
 ```
+
+`seenId` and `dismissedId` are message ids, kept for the [new-message card](#new-message-card).
 
 No personal data, because the server holds the contact keyed to `sourceId`, and no credential,
 because the session token is fetched fresh on every load and kept in memory. That is also why

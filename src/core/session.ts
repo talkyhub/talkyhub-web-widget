@@ -1,7 +1,7 @@
 // Per-visitor session, persisted in localStorage and scoped by widget token so two widgets on
 // the same origin don't collide.
 //
-// Deliberately three opaque fields and no more — every browser-scoped store outlives the thing
+// Deliberately a few opaque fields and no more — every browser-scoped store outlives the thing
 // it describes, so the less it holds the fewer ways it can go stale. In particular it holds no
 // personal data (the server has the contact, keyed to sourceId) and no credential (the session
 // token is fetched fresh on every load and lives only in memory).
@@ -17,6 +17,13 @@ export interface Session {
   // DIFFERENT user on the same browser is detected and gets a fresh session. The
   // identifier_hash is deliberately never stored — the host re-supplies it on every load.
   identifier?: string
+  // Id of the last agent message the visitor had on screen. Replies after it that arrive while no
+  // page is open are counted as unread on the next load. An id, not a time: the browser's clock
+  // and the server's need not agree.
+  seenId?: string
+  // The reply whose preview card the visitor closed, so it doesn't come back on every page; the
+  // next reply shows its own card.
+  dismissedId?: string
 }
 
 const KEY = (token: string) => `talkyhub:session:${token}`

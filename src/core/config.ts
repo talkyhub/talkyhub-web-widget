@@ -12,7 +12,6 @@ export const DEFAULT_CONFIG: WidgetConfig = {
     accent: DEFAULT_ACCENT,
     position: 'bottom-right',
     launcher: 'mascot',
-    launcherText: 'Chat with us — we’re online',
     modal: false,
   },
   preChat: { enabled: false, fields: ['name', 'email'], customFields: [] },
@@ -150,14 +149,15 @@ export interface AppearanceOverrides {
 // XSS on every site embedding the widget — the single most important check in this file.
 const SAFE_SCHEMES = ['http:', 'https:', 'mailto:', 'tel:']
 
-const DEFAULT_LABEL: Record<Exclude<ChannelKind, 'link'>, string> = {
+// Brand names read the same in Russian and English. Email and phone have none: they are labelled
+// with the address or number itself (genericLabel), which needs no translation and is what the
+// visitor actually wants to know.
+const DEFAULT_LABEL: Record<Exclude<ChannelKind, 'link' | 'email' | 'phone'>, string> = {
   telegram: 'Telegram',
   whatsapp: 'WhatsApp',
   vk: 'VK',
   max: 'MAX',
   instagram: 'Instagram',
-  email: 'Email',
-  phone: 'Phone',
 }
 
 // Registrable domains each brand actually uses for deep links. Matched on the exact host or a
@@ -225,7 +225,9 @@ function channels(list: RemoteConfig['channels'], fallback: Channel[]): Channel[
     const declared = CHANNEL_KINDS.includes(c?.kind as ChannelKind) ? (c.kind as ChannelKind) : null
     const kind = declared && declared !== 'link' ? declared : inferKind(url)
     const color = c?.color && parseHex(c.color) ? c.color : undefined
-    const label = c?.label?.trim() || (kind === 'link' ? genericLabel(url) : DEFAULT_LABEL[kind])
+    const label =
+      c?.label?.trim() ||
+      (kind === 'link' || kind === 'email' || kind === 'phone' ? genericLabel(url) : DEFAULT_LABEL[kind])
     out.push({ kind, url: url.href, label, color })
   }
   return out
@@ -264,9 +266,7 @@ export function parseRemoteConfig(base: WidgetConfig, remote: unknown): WidgetCo
       onAccent: onAccent && parseHex(onAccent) ? onAccent : base.appearance.onAccent,
       position: oneOf(r.appearance?.position, POSITIONS, base.appearance.position),
       launcher: oneOf(r.appearance?.launcher, LAUNCHERS, base.appearance.launcher),
-      launcherText:
-        optional(r.appearance?.launcher_text, base.appearance.launcherText) ??
-        base.appearance.launcherText,
+      launcherText: optional(r.appearance?.launcher_text, base.appearance.launcherText),
       modal: typeof r.appearance?.modal === 'boolean' ? r.appearance.modal : base.appearance.modal,
     },
     preChat: {

@@ -4,6 +4,7 @@ import { Mascot } from './Mascot'
 import { ChatIcon, CloseIcon } from './icons'
 import { Wordmark } from './Credit'
 import { LauncherMenu } from './LauncherMenu'
+import { t } from '../core/i18n'
 
 /**
  * Which shape is actually on screen right now. Exported because the widget root carries it as a
@@ -43,7 +44,7 @@ export function Launcher({ config }: { config: WidgetConfig }) {
   const open = isOpen.value
   const { launcher, launcherText } = config.appearance
   const shape = launcherShape(launcher, open)
-  const label = open ? 'Close chat' : `Open chat with ${config.agentName}`
+  const label = open ? t('closeChat') : t('openChatWith', { name: config.agentName })
 
   if (shape === 'label') {
     return (
@@ -52,11 +53,11 @@ export function Launcher({ config }: { config: WidgetConfig }) {
           {/* white-bodied on the accent card, the same trick as the header's avatar disc —
               the brand-gradient variant would sink into the background it sits on. */}
           <Mascot size={30} variant="white" />
-          <span class="tk-launch-text">{launcherText}</span>
+          <span class="tk-launch-text">{launcherText ?? t('launcherText')}</span>
           <span class="tk-launch-brand">
             <Wordmark tone="current" />
           </span>
-          {unread.value > 0 && <span class="tk-badge">{unread.value}</span>}
+          {unread.value > 0 && <Badge count={unread.value} />}
         </button>
         {/* After the button in the DOM on purpose: focusing the card reveals the menu and Tab
             then walks into it, which a menu rendered before the button could not offer. */}
@@ -75,7 +76,16 @@ export function Launcher({ config }: { config: WidgetConfig }) {
       {/* The glyph carries the whole button here, so it is drawn large inside the circle rather
           than floating in the middle of it. */}
       {shape === 'bubble' ? open ? <CloseIcon size={26} /> : <ChatIcon size={31} /> : <Mascot size={58} />}
-      {unread.value > 0 && !open && <span class="tk-badge">{unread.value}</span>}
+      {unread.value > 0 && !open && <Badge count={unread.value} />}
     </button>
+  )
+}
+
+// Keyed on the count, so every new message remounts it and replays the pop.
+function Badge({ count }: { count: number }) {
+  return (
+    <span class="tk-badge" key={count}>
+      {count > 99 ? '99+' : count}
+    </span>
   )
 }

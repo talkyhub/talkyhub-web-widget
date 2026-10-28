@@ -6,8 +6,12 @@
   wordless sketch of a website, so the widget is judged where it will actually sit.
 
   Built by vite.config.ts, which swaps the dev entry below for the content-hashed bundle.
+
+  No `lang` on purpose: the widget takes its language from it, and this page has no words of its
+  own. The dashboard passes its own language in the config message; without one, the admin's
+  browser decides.
 -->
-<html lang="en">
+<html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
