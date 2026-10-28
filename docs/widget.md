@@ -227,7 +227,7 @@ Anonymous, CORS-any-origin, snake_case. `404` for an unknown token.
 | Field | Type | Default | Effect |
 |---|---|---|---|
 | `agent_name` | string | `"TalkyHub Support"` | Panel header; the launcher's `aria-label`. |
-| `greeting` | string \| null | built-in copy | First bubble in the thread, and the pre-chat form's intro line. |
+| `greeting` | string \| null | built-in copy | First bubble in the thread, shown once the pre-chat form is sent. The form has its own built-in intro line. |
 | `reply_time` | string \| null | `"replies in ~2 min"` | Appended to the header's presence line (`online · …`). |
 | `appearance.accent` | hex string | `#6a4ce0` | Seeds the entire palette. See **Colour**. |
 | `appearance.on_accent` | hex string \| null | derived | Forces the text/icon colour drawn on the accent. Only needed when the derived choice is wrong for a brand. |

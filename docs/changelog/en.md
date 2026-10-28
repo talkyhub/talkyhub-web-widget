@@ -9,7 +9,7 @@ sidebar_position: 3
 Changes to the website chat widget (cdn.talkyhub.ru/widget/v1/loader.js), newest first. The embed snippet
 never changes: updates reach every site on their own, within five minutes of a release.
 
-## 1.6.0 — 2026-10-28
+## 1.6.0 — 2026-10-29
 
 ### Added
 
@@ -27,6 +27,12 @@ never changes: updates reach every site on their own, within five minutes of a r
   pre-chat fields: `attributes: { project: 'Clinic' }`. With `skipPreChat: true` the form is skipped
   once they cover every required field, even without an `identifier_hash`: for apps where the user
   is already signed in. If something is missing, the form opens already filled in.
+
+### Fixed
+
+- The channel's greeting no longer sits above the pre-chat form, where it read as if the
+  conversation had already started. The form has its own short intro, and the greeting is the
+  first message in the chat once the form is sent.
 
 ### Changed
 

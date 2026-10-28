@@ -116,9 +116,11 @@ export function PreChat({ config }: { config: WidgetConfig }) {
 
   return (
     <form class="tk-prechat" onSubmit={submit} novalidate>
-      <p class="tk-prechat-intro">
-        {config.greeting ?? t('preChatIntro')}
-      </p>
+      {/* Always the widget's own line, never the greeting. A greeting is written as the first chat
+          message ("thanks for reaching out, an agent will reply shortly") and reads as if the
+          conversation had already happened when it sits above an empty form. It is shown where
+          it belongs: as the first bubble of the thread, once the form is sent. */}
+      <p class="tk-prechat-intro">{t('preChatIntro')}</p>
       {fields.map((f) => {
         const err = touched ? errorText(errors[f]) : ''
         const id = `tk-pc-${f}`
